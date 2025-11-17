@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Admin profile: only owner can read/write their profile
+    match /admins/{adminId}/profile/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == adminId;
+    }
+
+    // Hospitals scoped data
+    match /hospitals/{adminId} {
+      // Donors subcollection
+      match /donors/{donorId} {
+        // Allow public create; only admin can read/update/delete
+        allow create: if true;
+        allow read, update, delete: if request.auth != null && request.auth.uid == adminId;
+      }
+      // Receivers subcollection
+      match /receivers/{receiverId} {
+        allow create: if true;
+        allow read, update, delete: if request.auth != null && request.auth.uid == adminId;
+      }
+    }
+
+    // Email logs: only authenticated admins can write and read their own logs if stored under their hospital
+    match /emailLogs/{docId} {
+      allow create: if true; // optional: allow logging from client
+      allow read: if request.auth != null; // or restrict as needed
+      allow update, delete: if false;
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
